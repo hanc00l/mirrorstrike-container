@@ -1,5 +1,5 @@
 # =============================================================================
-# Dockerfile — mirrorstrike agent 执行容器（2026-11-09 重构为 base 变体层）
+# Dockerfile — mirrorstrike agent 执行容器（base 变体层）
 #
 # FROM mirrorstrike-base（公共工具面，见 Dockerfile.base），本层只追加 agent 专属：
 #   - qemu-user/-static + libc6-dbg（跨架构 Pwn 承诺；base 因 tsec-hosted 排除而不含）
@@ -12,7 +12,7 @@ ARG BASE_IMAGE=ghcr.io/hanc00l/mirrorstrike-container:base
 FROM ${BASE_IMAGE}
 
 # pi 执行器版本锁定：裸装会随 npm latest 漂移
-ARG PI_VERSION=1.4.0
+ARG PI_VERSION=1.12.0
 
 # ---------- 1. qemu 系 + libc6-dbg（跨架构 Pwn：base 不含，本层补）----------
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \

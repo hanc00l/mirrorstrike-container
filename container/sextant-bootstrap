@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# sextant-bootstrap — sextant-runtime 镜像首次引导（幂等）
+# sextant-bootstrap — DSH/Sextant 运行环境首次引导（独立脚本，幂等）
 #
 # 产物落挂载卷（/opt/deepseek-harness、/opt/sextant 构建产物；/opt/sextant-runtime
 # 运行态），镜像只含工具链。已完成步骤自动跳过，可重复执行。
@@ -31,7 +31,7 @@ fail() { echo "[bootstrap][fatal] $*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-sextant-bootstrap — sextant-runtime 镜像首次引导（幂等）
+sextant-bootstrap — DSH/Sextant 运行环境首次引导（独立脚本，幂等）
 
 用法: sextant-bootstrap [--help]
 

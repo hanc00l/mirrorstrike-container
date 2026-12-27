@@ -1,20 +1,20 @@
 # =============================================================================
-# Dockerfile.base — 公共基础镜像（目标：agent / tsec-hosted / sextant 三者共享）
+# Dockerfile.base — 公共基础镜像（目标：agent / tsec-hosted 共享）
 #
-# 当前实际消费方：agent（Dockerfile）、sextant（Dockerfile.sextant）。tsec-hosted
-# 仍自足 FROM kali-rolling，待 docs/docker-build-plan.md §8 步骤 3 切换。
+# 当前实际消费方：agent（Dockerfile）。tsec-hosted 仍自足 FROM kali-rolling。
 #
-# 2026-11-09 自原完整版 Dockerfile 抽出。内容 = 三者最大交集：
+# 内容 = agent / tsec-hosted 公共工具面：
 #   - Kali 渗透/CTF/Pwn/逆向 apt 工具面（不含 qemu 系——tsec-hosted 有意排除，
-#     由 agent / sextant 变体层各自补装）
+#     由 agent 变体层补装）
 #   - pinned 资产（chisel/grpcurl/jadx/apktool/capa/Temurin JDK21，URL+SHA256 锁定）
 #   - Android 逆向栈（/opt/android）+ capa（/opt/capa）
 #   - JDK8（sdkman zulu，剔 JavaFX）
-#   - Node 24 pinned（统一基线 ≥24.9，覆盖 pi ≥22.19 与 DSH/Sextant ≥24.9）
-#     + corepack + pnpm 双版本（12.16.1=Sextant / 11.28.5=DSH workspace，预置防离线首跑联网）
+#   - Node 24 pinned（统一基线 ≥24.9，覆盖 pi ≥22.19，并兼容 DSH/Sextant ≥24.9）
+#     + corepack + pnpm 双版本（12.16.1 / 11.28.5=DSH workspace，预置防离线首跑联网）
 #   - kali 用户 + sudo 免密、nmap 入口修复、nuclei 离线配置、/opt/* 占位目录
-# 不含：qemu 系、semgrep、pi-coding-agent、PG/Redis server、sextant-bootstrap。
+# 不含：qemu 系、semgrep、pi-coding-agent、PG/Redis server。
 # apt 源可配 --build-arg KALI_MIRROR；升级 Node 只改 NODE24_URL + NODE24_SHA256。
+# pinned 资产（chisel/grpcurl/httpx/jwt_tool/php_filter_chain_generator/capa-rules 等）全部 URL+SHA256 固定。
 #
 # npm 约定：不再装 apt `npm`/`nodejs`（会和 pinned Node24 形成双轨）。全局包一律用
 # /opt/node24/bin/npm 安装——sudo 的 secure_path(/usr/sbin:/usr/bin:/sbin:/bin)
@@ -41,6 +41,17 @@ ARG CHISEL_SHA256=0c7e4abb892faca44dbc9b7363af27e3859b68492e10771fea446fd5e8535e
 ARG GRPCURL_URL=https://github.com/fullstorydev/grpcurl/releases/download/v1.9.3/grpcurl_1.9.3_linux_amd64.deb
 ARG GRPCURL_SHA256=0710dc05a28f1fac2230fd438c1fc61b90e0431809372a65aea4b53a57947451
 
+# HTTP 探测与利用链 pinned 资产（URL+SHA256 构建期校验）
+ARG HTTPX_URL=https://github.com/projectdiscovery/httpx/releases/download/v1.12.0/httpx_1.12.0_linux_amd64.zip
+ARG HTTPX_SHA256=9d8439e8b6c9aa7d1e2314817a392e00d5178da3af5652f7475f88868f418f76
+ARG JWT_TOOL_URL=https://github.com/ticarpi/jwt_tool/archive/refs/tags/v2.3.0.tar.gz
+ARG JWT_TOOL_SHA256=0f8c32aa9f67cea4312e5df81d48f72dc5daf57f3cc0ce09d67db78e23fbe451
+ARG PHP_FILTER_CHAIN_URL=https://raw.githubusercontent.com/synacktiv/php_filter_chain_generator/ce3cc76800827ad6f5a6438c69882068f3e0d71a/php_filter_chain_generator.py
+ARG PHP_FILTER_CHAIN_SHA256=a53866355e80013af3c98adf87f902f3c4015e1a924056ac9bce34ef68b6bfeb
+
+# Playwright agent CLI（@playwright/cli；与 playwright/@playwright/mcp 并存，系统 Chromium 接线）
+ARG PLAYWRIGHT_CLI_VERSION=0.1.27
+
 # Android 逆向 pinned 资产（与 mirrorstrike deploy/reverse-static/tool-lock.json 一致）
 ARG ANDROID_JDK_URL=https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_linux_hotspot_21.0.12.1_1.tar.gz
 ARG ANDROID_JDK_SHA256=ce79869e1307ed8ee1e2baa86a412b1eb5b75d10a01006d788a6f968bcfaee94
@@ -50,8 +61,9 @@ ARG APKTOOL_URL=https://github.com/iBotPeaches/Apktool/releases/download/v3.0.2/
 ARG APKTOOL_SHA256=eee4669a704a14e0623407e6701b0b91887e61e1e4049cb7a82833e14ae8b5fd
 ARG CAPA_URL=https://github.com/mandiant/capa/releases/download/v9.4.0/capa-v9.4.0-linux.zip
 ARG CAPA_SHA256=07800a1d20a21eb18fc98716e2ae81b668e0c9a04defd588c8aa17ea3d3281e4
-# capa-rules 是「零 GitHub 下载」唯一例外（git clone）；可用 --build-arg 指向内网镜像/离线副本
-ARG CAPA_RULES_URL=https://github.com/mandiant/capa-rules.git
+# capa-rules 固定到 capa v9.4.0 的子模块 commit（tarball + SHA256，不再 git clone）
+ARG CAPA_RULES_URL=https://github.com/mandiant/capa-rules/archive/2af9fbfc1c9b4634dbeb76b5d34fca9389fa7f80.tar.gz
+ARG CAPA_RULES_SHA256=d18c5d57c3ab2089a54ca95da2b54d83ccb7dbc6c9db071f47d3f6c4afe703de
 
 # Node 24 pinned（统一基线：DSH/Sextant 硬要求 ≥24.9，覆盖 pi ≥22.19；升级只改这里）
 # SHA256 来源 https://nodejs.org/dist/v24.9.0/SHASUMS256.txt；安装保留 include/（DSH
@@ -82,31 +94,44 @@ RUN rm -f /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.list && \
 # 不装 apt npm/nodejs：Node 由 §3b pinned 24.9 单一提供（见文件头 npm 约定）。
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt,sharing=locked \
+    dpkg --add-architecture i386 && \
     apt-get update -o Acquire::Retries=10 -o Acquire::http::Timeout=60 && \
     apt-get install -y --no-install-recommends \
       -o Acquire::Retries=10 -o Acquire::http::Timeout=60 \
       ca-certificates curl wget git sudo less vim-tiny file \
       procps psmisc iproute2 iputils-ping iputils-arping tmux rlwrap libcap2-bin \
-      bsdextrautils jq yq bc sqlite3 ripgrep fd-find php-cli python3-setuptools \
+      bsdextrautils jq yq bc sqlite3 ripgrep fd-find php-cli python3-setuptools python3-yaml \
       openssh-client sshpass netcat-openbsd ncat socat tcpdump tshark dnsutils whois proxychains4 \
       nmap masscan nuclei naabu sqlmap gobuster ffuf feroxbuster \
-      dnsrecon wafw00f whatweb \
+      dnsrecon wafw00f whatweb katana arjun sstimap wpscan \
+      certipy-ad krb5-user smbmap responder \
       hydra john hashid fcrackzip gitleaks \
       python3-impacket evil-winrm netexec smbclient enum4linux-ng bloodyad coercer \
-      ldap-utils \
+      python3-ldap3 python3-requests-ntlm python3-pyspnego python3-socks \
+      ldap-utils php-xml php-mbstring phpggc \
       default-mysql-client postgresql-client redis-tools \
-      gdb gdb-multiarch strace ltrace binutils xxd radare2 yara patchelf checksec make \
-      gcc libc6-dev \
+      gdb gdb-multiarch gdbserver strace ltrace binutils xxd radare2 yara patchelf checksec make \
+      ropper upx-ucl nasm \
+      gcc libc6-dev gcc-multilib g++-multilib \
+      libc6:i386 libstdc++6:i386 libgcc-s1:i386 \
       binwalk foremost steghide exiftool unzip zip p7zip-full unrar-free xz-utils \
+      dexdump zbar-tools qpdf poppler-utils lsof tree time net-tools openvpn inetutils-telnet \
       tesseract-ocr tesseract-ocr-chi-sim \
       adb apksigner zipalign aapt \
       python3 python3-pip python3-venv python3-paramiko \
       python3-numpy python3-sympy python3-pil python3-lxml \
       python3-jwt python3-pymongo python3-psycopg2 python3-pymysql \
+      python3-scapy python3-aiohttp python3-websockets python3-grpcio \
+      python3-unicorn python3-lief androguard python3-keystone-engine python3-gmpy2 \
+      python3-flask python3-itsdangerous python3-pydash \
+      python3-termcolor python3-ratelimit \
       ruby && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
-# pg8000（dict-base 清单）无 apt 包：pip 单包补齐，失败不阻断（非核心依赖）
+# jwt_tool 依赖 pycryptodomex（apt 的 python3-pycryptodome 只提供 Crypto），pip 补；
+# pg8000（dict-base 清单）无 apt 包：失败不阻断（非核心依赖）。
+RUN pip3 install --no-cache-dir pycryptodomex && \
+    python3 -c 'from Cryptodome.Cipher import AES'
 RUN pip3 install --no-cache-dir pg8000 || echo "[warn] pg8000 pip 安装失败，非核心依赖，继续构建"
 
 # ---------- 2b. pinned 单架构工具：chisel + grpcurl（URL+SHA256 校验）----------
@@ -247,7 +272,7 @@ RUN set -eux; \
     /usr/local/bin/apktool --version
 
 # ---------- 4c. capa：恶意软件能力识别单二进制 + 离线规则（pinned）----------
-# capa-rules 为「零 GitHub 下载」唯一例外（待固定 commit 收口，见 AGENTS.md 复核待办）。
+# capa-rules 固定到 capa v9.4.0 的子模块 commit（tarball + SHA256，不再 git clone）。
 RUN set -eux; \
     mkdir -p /opt/capa; \
     curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /tmp/capa.zip "${CAPA_URL}"; \
@@ -256,13 +281,72 @@ RUN set -eux; \
     capa_bin="$(find /tmp/capa-unpack -type f -name capa | head -1)"; \
     install -m 0755 "${capa_bin}" /opt/capa/capa; \
     ln -sf /opt/capa/capa /usr/local/bin/capa; \
-    for i in 1 2 3; do \
-      if git clone --depth 1 "${CAPA_RULES_URL}" /opt/capa/rules; then break; fi; \
-      rm -rf /opt/capa/rules; sleep 5; \
-    done; \
-    test -d /opt/capa/rules/.git; \
-    rm -rf /opt/capa/rules/.git /tmp/capa.zip /tmp/capa-unpack; \
+    mkdir -p /opt/capa/rules; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /tmp/capa-rules.tar.gz "${CAPA_RULES_URL}"; \
+    echo "${CAPA_RULES_SHA256}  /tmp/capa-rules.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/capa-rules.tar.gz -C /opt/capa/rules --strip-components=1; \
+    test -d /opt/capa/rules/host-interaction; \
+    test "$(find /opt/capa/rules -name '*.yml' | wc -l)" -gt 500; \
+    rm -rf /tmp/capa-rules.tar.gz /tmp/capa.zip /tmp/capa-unpack; \
     capa --version
+
+# ---------- 4d. 增补 pinned 工具：httpx / jwt_tool / php_filter_chain_generator ----------
+# 均 URL+SHA256 构建期校验；落 /opt 而非 /opt/tools（后者在完整版是运行时只读挂载点）。
+RUN set -eux; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /tmp/httpx.zip "${HTTPX_URL}"; \
+    echo "${HTTPX_SHA256}  /tmp/httpx.zip" | sha256sum -c -; \
+    unzip -q /tmp/httpx.zip -d /tmp/httpx-unpack; \
+    install -m 0755 /tmp/httpx-unpack/httpx /usr/local/bin/httpx; \
+    if command -v upx >/dev/null 2>&1; then upx -1 /usr/local/bin/httpx >/dev/null 2>&1 || true; fi; \
+    ln -sf /usr/local/bin/httpx /usr/bin/httpx; \
+    mkdir -p /opt/jwt_tool /opt/pinned; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /tmp/jwt_tool.tar.gz "${JWT_TOOL_URL}"; \
+    echo "${JWT_TOOL_SHA256}  /tmp/jwt_tool.tar.gz" | sha256sum -c -; \
+    tar -xzf /tmp/jwt_tool.tar.gz -C /opt/jwt_tool --strip-components=1; \
+    curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors -o /opt/pinned/php_filter_chain_generator.py "${PHP_FILTER_CHAIN_URL}"; \
+    echo "${PHP_FILTER_CHAIN_SHA256}  /opt/pinned/php_filter_chain_generator.py" | sha256sum -c -; \
+    chmod 0755 /opt/pinned/php_filter_chain_generator.py; \
+    printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 /opt/jwt_tool/jwt_tool.py "$@"' > /usr/local/bin/jwt_tool; \
+    ln -sf /usr/local/bin/jwt_tool /usr/local/bin/jwt_tool.py; \
+    printf '%s\n' '#!/bin/sh' 'exec /usr/bin/python3 /opt/pinned/php_filter_chain_generator.py "$@"' > /usr/local/bin/php_filter_chain_generator; \
+    ln -sf /usr/local/bin/php_filter_chain_generator /usr/local/bin/php_filter_chain_generator.py; \
+    chmod 0755 /usr/local/bin/jwt_tool /usr/local/bin/php_filter_chain_generator; \
+    rm -rf /tmp/httpx.zip /tmp/httpx-unpack /tmp/jwt_tool.tar.gz; \
+    httpx -version
+
+# jwt_tool 2.3.0 非交互补丁：去掉 # 键、禁用默认本地代理、配置生成后 exit 0。
+RUN python3 - <<'PY'
+from pathlib import Path
+
+p = Path("/opt/jwt_tool/jwt_tool.py")
+src = p.read_text(encoding="utf-8")
+replacements = [
+    (
+        "        config.write(configfile)",
+        "        for _s in config.sections():\n"
+        "            for _k in [k for k in config[_s] if k.startswith(\"#\")]:\n"
+        "                del config[_s][_k]\n"
+        "        config.write(configfile)",
+    ),
+    ("proxyHost+':8080'", "'False'"),
+    ("    runActions()\n    exit(1)", "    runActions()\n    exit(0)"),
+]
+for old, new in replacements:
+    assert src.count(old) == 1, f"expected 1 match for {old!r}, got {src.count(old)}"
+    src = src.replace(old, new, 1)
+p.write_text(src, encoding="utf-8")
+PY
+
+# jwt_tool 冒烟（首次生成配置，第二次解析样例 token）+ 命令名兼容。
+RUN set -eux; \
+    sample='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U'; \
+    jwt_tool "$sample" >/tmp/jwt-first.out 2>&1 || true; \
+    test -s /root/.jwt_tool/jwtconf.ini; \
+    jwt_tool "$sample" >/tmp/jwt-second.out; \
+    grep -q '1234567890' /tmp/jwt-second.out; \
+    grep -q '^proxy = False$' /root/.jwt_tool/jwtconf.ini; \
+    rm -f /tmp/jwt-first.out /tmp/jwt-second.out; \
+    if command -v certipy-ad >/dev/null 2>&1; then ln -sf /usr/bin/certipy-ad /usr/local/bin/certipy; fi
 
 USER kali
 
@@ -276,12 +360,24 @@ RUN if [ "$WITH_PLAYWRIGHT" = "1" ]; then \
       sudo apt-get install -y --no-install-recommends chromium xvfb libgtk-3-0 libgbm1 && \
       sudo apt-get clean && sudo rm -rf /var/lib/apt/lists/* && \
       sudo env PATH=/opt/node24/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-        /opt/node24/bin/npm install -g playwright @playwright/mcp && \
+        /opt/node24/bin/npm install -g playwright @playwright/mcp "@playwright/cli@${PLAYWRIGHT_CLI_VERSION}" && \
+      sudo rm -f /opt/node24/bin/playwright-cli && \
+      sudo test -f /opt/node24/lib/node_modules/@playwright/cli/playwright-cli.js && \
+      sudo mkdir -p /opt/playwright-cli/.playwright && \
+      printf '%s\n' '{"browser":{"browserName":"chromium","launchOptions":{"headless":true,"chromiumSandbox":false,"executablePath":"/usr/bin/chromium","args":["--no-sandbox","--disable-dev-shm-usage","--disable-http2"]}}}' \
+        | sudo tee /opt/playwright-cli/.playwright/cli.config.json >/dev/null && \
+      sudo chmod -R a+rX /opt/playwright-cli && \
       printf '%s\n' '#!/bin/sh' \
-        '# 浏览器自动化统一入口（dict-base AGENTS.md 对齐）：系统 Chromium，免下载浏览器' \
+        '# 浏览器自动化统一入口：@playwright/cli（agent CLI），系统 Chromium，无头、免下载浏览器' \
+        'export NO_UPDATE_NOTIFIER=1' \
+        'export PWTEST_CLI_GLOBAL_CONFIG=/opt/playwright-cli' \
+        'export PWTEST_CLI_HEADLESS=1' \
+        'export PWTEST_CLI_EXECUTABLE_PATH=/usr/bin/chromium' \
         'export PLAYWRIGHT_MCP_EXECUTABLE_PATH=/usr/bin/chromium' \
-        'exec playwright "$@"' > /tmp/playwright-cli && \
+        'exec /opt/node24/bin/node /opt/node24/lib/node_modules/@playwright/cli/playwright-cli.js "$@"' > /tmp/playwright-cli && \
       chmod 0755 /tmp/playwright-cli && sudo mv /tmp/playwright-cli /usr/local/bin/playwright-cli && \
+      test ! -e /opt/node24/bin/playwright-cli && \
+      test "$(command -v playwright-cli)" = /usr/local/bin/playwright-cli && \
       playwright-cli --version && chromium --version; \
     else \
       echo "[info] WITH_PLAYWRIGHT=0：浏览器层未启用，playwright-cli 缺席"; \
@@ -311,6 +407,24 @@ RUN printf '%s\n' 'PS1="${PS1%\\n*} \[\033[0;36m\]\D{%y-%m-%d} - \t\[\033[;32m\]
     echo 'source "$HOME/.sdkman/bin/sdkman-init.sh"' >> /home/kali/.profile && \
     git config --global user.email "agent@mirrorstrike" && \
     git config --global user.name "mirrorstrike-agent"
+
+# ---------- 10. jwt_tool 首跑配置预热（kali；避免首次调用因创建配置 exit 1）----------
+RUN (jwt_tool 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U' >/dev/null 2>&1 || true) && \
+    test -s /home/kali/.jwt_tool/jwtconf.ini
+
+# ---------- 11. seccomp-tools（Ruby gem；ruby-dev 仅编译期需要，同层清理）----------
+ARG SECCOMP_TOOLS_VERSION=1.7.1
+RUN set -eux; \
+    sudo apt-get update -o Acquire::Retries=10 -o Acquire::http::Timeout=60; \
+    sudo apt-get install -y --no-install-recommends \
+      -o Acquire::Retries=10 -o Acquire::http::Timeout=60 ruby-dev; \
+    sudo env HTTPS_PROXY="${HTTPS_PROXY:-}" HTTP_PROXY="${HTTP_PROXY:-}" \
+      https_proxy="${https_proxy:-}" http_proxy="${http_proxy:-}" \
+      gem install seccomp-tools -v "${SECCOMP_TOOLS_VERSION}" --no-document; \
+    seccomp-tools --version; \
+    sudo apt-get purge -y --auto-remove ruby-dev; \
+    sudo apt-get clean; \
+    sudo rm -rf /var/lib/apt/lists/*
 
 # base 镜像不直接运行；变体各自定义 WORKDIR/CMD
 CMD ["/bin/bash"]
