@@ -353,19 +353,8 @@ RUN mkdir -p /root/.config/nuclei && \
 RUN mkdir -p /opt/tools /opt/kb /opt/workspace /opt/traffic \
                  /opt/mirrorstrike/state /opt/mirrorstrike/pi-agent/agents
 
-# ---------- 9. 同 tag deepstrike-kit.zip（hosted 安装侧过滤） ----------
-# shiro_attack 已退役；ysoserial 等独立存量工具不进入当前 ZIP/hosted。
-COPY runtime-tools/deepstrike-kit /opt/tools/deepstrike-kit
-
-# ---------- 10. 知识库（主上下文组装：{kb_dir} 完整视图 = kb-config.yaml + kb-resource 最小化语料 + kb-index 现场重建索引）----------
-COPY kb/                    /opt/kb/
-
-# ---------- 11. 应用树（主上下文：能力文件 + pi-agent 工作区 + hosted 配置/脚本）----------
-COPY app/                   /opt/mirrorstrike/
-# Go 二进制（构建编排方宿主机编译，随主上下文 bin/ 提供）
-COPY bin/                   /opt/mirrorstrike/bin/
-
-# ---------- 12. seccomp-tools（Ruby gem；ruby-dev 仅编译期需要，同层清理）----------
+# ---------- 8b. seccomp-tools（Ruby gem；ruby-dev 仅编译期需要，同层清理）----------
+# 放在 COPY app/bin 等易变层之前：保证后续只改代码/配置/应用树时本层长期命中缓存。
 ARG SECCOMP_TOOLS_VERSION=1.7.1
 RUN set -eux; \
     apt-get update -o Acquire::Retries=10 -o Acquire::http::Timeout=60; \
@@ -378,6 +367,18 @@ RUN set -eux; \
     apt-get purge -y --auto-remove ruby-dev; \
     apt-get clean; \
     rm -rf /var/lib/apt/lists/*;
+
+# ---------- 9. 同 tag deepstrike-kit.zip（hosted 安装侧过滤） ----------
+# shiro_attack 已退役；ysoserial 等独立存量工具不进入当前 ZIP/hosted。
+COPY runtime-tools/deepstrike-kit /opt/tools/deepstrike-kit
+
+# ---------- 10. 知识库（主上下文组装：{kb_dir} 完整视图 = kb-config.yaml + kb-resource 最小化语料 + kb-index 现场重建索引）----------
+COPY kb/                    /opt/kb/
+
+# ---------- 11. 应用树（主上下文：能力文件 + pi-agent 工作区 + hosted 配置/脚本）----------
+COPY app/                   /opt/mirrorstrike/
+# Go 二进制（构建编排方宿主机编译，随主上下文 bin/ 提供）
+COPY bin/                   /opt/mirrorstrike/bin/
 
 WORKDIR /opt/mirrorstrike
 ENTRYPOINT ["/usr/bin/tini", "--", "/opt/mirrorstrike/deploy/hosted/entrypoint.sh"]
