@@ -1,6 +1,6 @@
 name: Build and Push Docker Images
 
-# 构建拓扑（与 docs/docker-build-plan.md §6 对齐）：
+# 构建拓扑（与 docs/docker-build-plan.md §3 对齐）：
 #   base ── agent（FROM :base，追加 qemu/semgrep/pi）
 # base 必须先构建并推送，agent 变体通过 BASE_IMAGE 指向本次的 base tag：
 #   - push/dispatch：base 发 :base，变体照常发分支/sha/latest（保持既有 tag 契约）

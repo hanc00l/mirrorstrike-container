@@ -9,8 +9,7 @@ MirrorStrike Docker 容器环境，基于 Kali Linux 构建，面向 **渗透测
 ├── container/
 │   ├── Dockerfile.base            # 公共 base：apt 工具面 + pinned 资产 + Android 栈 + JDK8 + Node24/pnpm
 │   ├── Dockerfile                 # agent 执行镜像（FROM base）：qemu/libc6-dbg + semgrep + pi-coding-agent
-│   ├── Dockerfile.tsec-hosted     # tsecbench 托管 all-in-one（自足 FROM kali-rolling）
-│   └── sextant-bootstrap          # 独立引导脚本（不参与镜像构建）
+│   └── Dockerfile.tsec-hosted     # tsecbench 托管 all-in-one（自足 FROM kali-rolling）
 ├── docs/
 │   └── docker-build-plan.md       # 镜像构建方案、挂载契约与环境说明
 ├── .github/
@@ -22,7 +21,7 @@ MirrorStrike Docker 容器环境，基于 Kali Linux 构建，面向 **渗透测
 
 ## 镜像变体
 
-- **公共 base**（`container/Dockerfile.base`）：Kali 渗透/CTF/Pwn/逆向 apt 工具面（**不含** qemu 系，由 agent 变体补）、pinned 资产（chisel/grpcurl/httpx/jwt_tool/php_filter_chain_generator/jadx/apktool/capa/capa-rules/Temurin JDK21，URL+SHA256）、Android 栈 `/opt/android` + capa `/opt/capa`、JDK8、pinned Node 24.9 + corepack/双版本 pnpm、kali 用户 + sudo、nmap 入口修复、nuclei 离线配置、`/opt/*` 占位。**pinned 版本与 SHA256 只在此文件定义**。
+- **公共 base**（`container/Dockerfile.base`）：Kali 渗透/CTF/Pwn/逆向 apt 工具面（**不含** qemu 系，由 agent 变体补）、pinned 资产（chisel/grpcurl/httpx/jwt_tool/php_filter_chain_generator/jadx/apktool/capa/capa-rules/Temurin JDK21，URL+SHA256）、Android 栈 `/opt/android` + capa `/opt/capa`、JDK8、pinned Node 24.9 + corepack/pnpm（11.28.5）、kali 用户 + sudo、nmap 入口修复、nuclei 离线配置、`/opt/*` 占位。**pinned 版本与 SHA256 只在此文件定义**。
 - **agent**（`container/Dockerfile`，`FROM base`）：在 base 上只追加 qemu-user/-static + libc6-dbg（跨架构 Pwn）、semgrep（代码审计）、pi-coding-agent 1.12.0（版本断言）；无 ENTRYPOINT。
 - **tsec 托管版**（`container/Dockerfile.tsec-hosted`，唯一最终版，自足 `FROM kali-rolling`）：all-in-one 托管仿真（内置 PG/Redis server、tini、调度器）。
   - 体积收敛：去 qemu-user/-static、`libc6-dbg`、semgrep、chisel-common-binaries；JDK8 安装后剔除 JavaFX。

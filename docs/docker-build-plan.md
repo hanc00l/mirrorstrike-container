@@ -7,7 +7,6 @@
 - **base**（`container/Dockerfile.base`）：Kali 工具面、pinned 资产、Android 栈、JDK8、Node 24/pnpm、Playwright 浏览器层与运行占位目录。
 - **agent**（`container/Dockerfile`，`FROM base`）：base + qemu-user/-static + libc6-dbg + semgrep + pi-coding-agent。
 - **tsec-hosted**（`container/Dockerfile.tsec-hosted`）：自足 `FROM kali-rolling` 的 all-in-one 托管镜像，内置 PostgreSQL、Redis、tini、调度器与知识库。
-- `container/sextant-bootstrap`：独立的 DSH/Sextant 引导脚本，不参与镜像构建。
 
 ## 2. 仓库结构
 
@@ -16,8 +15,7 @@
 ├── container/
 │   ├── Dockerfile.base
 │   ├── Dockerfile
-│   ├── Dockerfile.tsec-hosted
-│   └── sextant-bootstrap
+│   └── Dockerfile.tsec-hosted
 ├── docs/
 │   └── docker-build-plan.md
 ├── .github/workflows/docker-build.yml
@@ -54,7 +52,7 @@ tsec-hosted（独立 FROM kali-rolling）
 
 - **apt 源**：固定 `kali.download`，避免默认源重定向到失效镜像。
 - **零 GitHub 下载**：只允许 URL+SHA256 固定的 pinned 资产；capa-rules 使用 capa v9.4.0 子模块 commit 的 tarball + SHA256。nuclei 模板指向 `/opt/kb/kb-resource/nuclei-templates`。
-- **Node**：base 使用 pinned Node 24.9.0（覆盖 pi 的 `>=22.19`），并预置 corepack + pnpm 12.16.1 / 11.28.5。全局 npm 安装统一走 `/opt/node24/bin/npm`。
+- **Node**：base 使用 pinned Node 24.9.0（覆盖 pi 的 `>=22.19`），并预置 corepack + pnpm 11.28.5。全局 npm 安装统一走 `/opt/node24/bin/npm`。
 - **Java**：交互 Java 仅 JDK 8（SDKMAN Zulu）；jadx/apktool 通过 wrapper 使用 jlink 裁剪的 JRE21。ghidra 等 JDK21 逆向工具由 mirrorstrike `deploy/reverse-static` 专用镜像承载。
 - **浏览器**：系统 Chromium（`/usr/bin/chromium`）+ playwright + `@playwright/mcp` + `@playwright/cli`；`playwright-cli` wrapper 使用 `/opt/playwright-cli/.playwright/cli.config.json`。
 - **Pwn 分析**：`seccomp-tools` 1.7.1（Ruby gem，安装层内编译并清理 `ruby-dev`）。

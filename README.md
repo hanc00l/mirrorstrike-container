@@ -6,7 +6,7 @@
 
 | 变体 | 标签 | 用途 | 大小（实测） |
 |------|------|------|------------|
-| **公共 base** | `base` | agent 共享层：apt 工具面、pinned 资产（chisel/grpcurl/httpx/jwt_tool/php_filter_chain_generator/jadx/apktool/capa/capa-rules/JDK21）、Android 栈、JDK8、pinned Node 24.9 + 双版本 pnpm、kali 用户、nmap 入口修复、nuclei 离线配置 | 5.58 GB 未压缩 |
+| **公共 base** | `base` | agent 共享层：apt 工具面、pinned 资产（chisel/grpcurl/httpx/jwt_tool/php_filter_chain_generator/jadx/apktool/capa/capa-rules/JDK21）、Android 栈、JDK8、pinned Node 24.9 + pnpm、kali 用户、nmap 入口修复、nuclei 离线配置 | 5.58 GB 未压缩 |
 | **agent** | `latest` | `FROM base` + qemu 系/libc6-dbg + semgrep + pi-coding-agent 1.12.0；四场景显式最小清单，tsec-hosted 工具面超集 | 6.65 GB 未压缩 |
 | **tsec 托管版** | `20261227`（另打 `latest`） | tsecbench 托管 all-in-one（内置 PG/Redis server），仅用于托管仿真环境；含 nmap 入口修复与工具面收敛 | 6.38 GB 未压缩 / 2532 MB 压缩（构建脚本 3GB 门禁） |
 
@@ -29,7 +29,7 @@ docker run -it ghcr.io/hanc00l/mirrorstrike-container:latest
 | 显式最小 apt 清单 | 无元包、无 metasploit，按四场景显式列出工具 |
 | 零预装系统字典 | seclists/dirb/wordlists(rockyou) 不随镜像；平台 `skills/dicts` 技能承担（agent 由 Worker 同步并 ro 挂载，tsec-hosted 随 `app/` 入镜像） |
 | 零 GitHub 下载 | 仅允许 URL+SHA256 锁定的 pinned 资产（chisel/grpcurl/httpx/jwt_tool/php_filter_chain_generator/jadx/apktool/capa/capa-rules/JDK21/Node24，**定义只在 base**）；nuclei/naabu/katana/ropper 等用 Kali 源版本 |
-| Node 工具链统一 | pinned Node 24.9 tarball（`/opt/node24`，构建期断言 >=24.9，覆盖 pi 的 >=22.19）+ corepack 0.36 + 双版本 pnpm（12.16.1 / 11.28.5 DSH workspace）；全局 npm 安装固定 `/opt/node24/bin/npm` |
+| Node 工具链统一 | pinned Node 24.9 tarball（`/opt/node24`，构建期断言 >=24.9，覆盖 pi 的 >=22.19）+ corepack 0.36 + pnpm（11.28.5）；全局 npm 安装固定 `/opt/node24/bin/npm` |
 | AI 执行器 pi-only | 仅 `@earendil-works/pi-coding-agent`（**版本锁定 1.12.0** + 漂移断言；+ MCP SDK 解析兜底） |
 | 单 JDK8 | SDKMAN Zulu（交互/Agent 面唯一 JDK，安装后剔除 JavaFX）；jadx/apktool 经 wrapper 绑定 `/opt/android/jre`（jlink 裁剪 JRE21，pinned 1.5.6/3.0.2）运行 |
 | playwright 可选内置 | `WITH_PLAYWRIGHT=1` 默认开：apt chromium + npm playwright/@playwright/mcp + `@playwright/cli@0.1.27` + `playwright-cli` wrapper（固定 `/usr/bin/chromium`，全局配置 `/opt/playwright-cli`），经平台 `mcp/mcp.json` 接线 |
